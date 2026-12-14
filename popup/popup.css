@@ -183,7 +183,7 @@ button:disabled { opacity: 0.55; cursor: default; }
   .pass-shared { color: #9db8ff; }
 }
 
-.ticket-actions { display: flex; gap: 6px; margin-bottom: 8px; }
+.ticket-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .ticket-detail {
   border: 1px solid var(--line);
   border-radius: 8px;

@@ -62,7 +62,7 @@
         { ...makePass(1, "Anna", "Kowalska", "12A"), fastTrack: true },
         { ...makePass(2, "Piotr", "Nowak", "12B"), ssrs: [{ code: "FAST", name: "Fast Track" }] },
         // Checked bags in the shapes Ryanair might use. Cabin bags must not count.
-        { ...makePass(3, "Maria", "Silva", "12C"), extras: [{ code: "BBG" }, { code: "CBAG" }, { code: "PSIT" }] // 20 kg + 10 kg },
+        { ...makePass(3, "Maria", "Silva", "12C"), extras: [{ code: "BBG" }, { code: "CBAG" }, { code: "PSIT" }] }, // 20 kg + 10 kg
         { ...makePass(4, "John", "Byrne", "12D"), ssrs: [{ code: "B20K", name: "20kg Check-in Bag", quantity: 2 }] },
         { ...makePass(5, "Ewa", "Zielinska", "12E"), checkedBags: 1 },
         makePass(6, "Tom", "O Connor", "12F"),
@@ -101,8 +101,8 @@
 
       // The bookings response also carries arrival times, matched by pnr+flight.
       flights.push(
-        { pnr: BOOKING, flightNumber: "FR121", arrivalDate: "2026-10-12T08:20:00Z" },
-        { pnr: "RVEVWY", flightNumber: "FR3223", arrivalDate: "2026-09-22T14:35:00Z" }
+        { pnr: BOOKING, flightNumber: "FR121", arrivalDate: "2026-10-12T08:20:00Z", isReady: true },
+        { pnr: "RVEVWY", flightNumber: "FR3223", arrivalDate: "2026-09-22T14:35:00Z", isReady: true }
       );
 
       const downloadPayloads = passes.map((p) => ({

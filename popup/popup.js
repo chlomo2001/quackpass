@@ -544,9 +544,17 @@ function drawTicketToCanvas(pass) {
   return canvas;
 }
 
-const canvasToBlob = (canvas) =>
+// "png" (default, lossless) or "jpg" (smaller, for email and WhatsApp).
+const IMAGE_TYPES = { png: "image/png", jpg: "image/jpeg" };
+const JPEG_QUALITY = 0.92;
+
+const canvasToBlob = (canvas, format = "png") =>
   new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Canvas export failed"))), "image/png")
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error("Canvas export failed"))),
+      IMAGE_TYPES[format] ?? IMAGE_TYPES.png,
+      format === "jpg" ? JPEG_QUALITY : undefined
+    )
   );
 
 async function saveBlob(blob, filename) {
@@ -609,8 +617,9 @@ function drawA4Page(group, grid) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const cardH = grid.cardW * CARD_RATIO;
-  const blockW = grid.cols * grid.cardW + (grid.cols - 1) * A4_GAP_MM;
-  const originX = (A4_MM.w - blockW) / 2;
+  // Cards always start at the left margin, so a single ticket sits in the
+  // same place as the first ticket of a sheet.
+  const originX = A4_MARGIN_MM;
 
   group.forEach((pass, i) => {
     const col = i % grid.cols;
@@ -755,7 +764,8 @@ function renderTicketDetails(container, pass) {
   container.innerHTML = `
     <div class="ticket-actions">
       <button data-export="copy">Copy Image</button>
-      <button data-export="wallet" title="PNG at wallet size">Save Wallet PNG</button>
+      <button data-export="wallet" title="PNG at wallet size">Save PNG</button>
+      <button data-export="jpg" title="JPEG picture at wallet size">Save JPEG</button>
       <button data-export="a4" title="A4 page with one wallet-size ticket">Save A4 PDF</button>
     </div>
     <div class="ticket-detail">
@@ -845,13 +855,14 @@ async function exportTicket(button, pass) {
       await saveA4Pdf([pass], "single", passFilename(pass, "pdf"));
       setStatus("A4 PDF saved! 🖨️");
     } else {
-      const blob = await canvasToBlob(drawTicketToCanvas(pass));
+      const format = mode === "jpg" ? "jpg" : "png";
+      const blob = await canvasToBlob(drawTicketToCanvas(pass), format);
 
       if (mode === "copy") {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
         setStatus("Copied to clipboard! 📋");
       } else {
-        await saveBlob(blob, passFilename(pass, "png"));
+        await saveBlob(blob, passFilename(pass, format));
         setStatus("Image saved! 🖼️");
       }
     }
