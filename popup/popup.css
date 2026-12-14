@@ -68,6 +68,19 @@ button:disabled { opacity: 0.55; cursor: default; }
   font-weight: 600;
 }
 
+.picture-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.picture-option input { margin: 0; }
+
 .print-panel {
   border: 1px solid var(--line);
   border-radius: 8px;

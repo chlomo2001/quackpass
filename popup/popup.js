@@ -32,6 +32,42 @@ const formatDate = (value) =>
 const formatTime = (value) =>
   new Date(value).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
+// Optional picture of Reb Shaye'le of Kerestir printed beside the barcode,
+// a custom many travellers keep. Off by default; the choice is remembered.
+const PICTURE_KEY = "qp-picture";
+const PICTURE_FILE = "assets/reb-shayele.jpg";
+let pictureImage = null;
+
+function pictureEnabled() {
+  try {
+    return localStorage.getItem(PICTURE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setPictureEnabled(on) {
+  try {
+    localStorage.setItem(PICTURE_KEY, on ? "1" : "0");
+  } catch {
+    // Private mode or blocked storage: the checkbox still works for this popup.
+  }
+}
+
+function loadPicture() {
+  if (pictureImage) return Promise.resolve(pictureImage);
+  const url =
+    typeof chrome !== "undefined" && chrome.runtime?.getURL
+      ? chrome.runtime.getURL(PICTURE_FILE)
+      : `../${PICTURE_FILE}`;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { pictureImage = img; resolve(img); };
+    img.onerror = () => { console.error("Picture failed to load", url); resolve(null); };
+    img.src = url;
+  });
+}
+
 function drawAztec(canvas, text, scale) {
   self.bwipjs.toCanvas(canvas, {
     bcid: "azteccode",
@@ -438,7 +474,19 @@ function drawTicketCard(ctx, pass, x, y, width) {
       const aztec = document.createElement("canvas");
       drawAztec(aztec, pass.barcode, 8); // oversampled so it stays sharp when printed
       const size = 258;
-      ctx.drawImage(aztec, (CARD_W - size) / 2, 368, size, size);
+      // Barcode on the left; the picture (when chosen) fills the right side.
+      const withPicture = pictureEnabled() && pictureImage;
+      const barcodeX = withPicture ? 20 : (CARD_W - size) / 2;
+      ctx.drawImage(aztec, barcodeX, 368, size, size);
+
+      if (withPicture) {
+        const img = pictureImage;
+        const h = size;
+        const w = Math.round((h * img.width) / img.height);
+        const slotLeft = barcodeX + size;
+        const x = slotLeft + (CARD_W - slotLeft - w) / 2;
+        ctx.drawImage(img, x, 368, w, h);
+      }
     } catch (error) {
       console.error("Failed to draw Aztec code", error);
     }
@@ -532,6 +580,7 @@ function drawNotice(ctx, notice) {
 // Wallet-size PNG of a single pass: 500 x 740 at 3x.
 function drawTicketToCanvas(pass) {
   const scale = 3;
+  if (pictureEnabled() && !pictureImage) console.warn("Picture not loaded yet; drawing without it");
   const canvas = document.createElement("canvas");
   canvas.width = CARD_W * scale;
   canvas.height = CARD_H * scale;
@@ -676,6 +725,7 @@ function buildA4Canvases(passes, mode) {
 }
 
 async function saveA4Pdf(passes, mode, filename) {
+  if (pictureEnabled()) await loadPicture();
   const canvases = buildA4Canvases(passes, mode);
 
   const pages = [];
@@ -850,6 +900,7 @@ async function exportTicket(button, pass) {
 
   button.disabled = true;
   try {
+    if (pictureEnabled()) await loadPicture();
     if (mode === "a4") {
       setStatus("Building A4 page...");
       await saveA4Pdf([pass], "single", passFilename(pass, "pdf"));
@@ -908,6 +959,7 @@ async function downloadAllPasses(passes, payloads) {
 
   setStatus("Preparing passes...");
   try {
+    if (pictureEnabled()) await loadPicture();
     const entries = await Promise.all(
       passes.map(async (pass, i) => {
         const base = passBaseName(pass);
@@ -1106,6 +1158,27 @@ function renderBulkActions(passes, payloads) {
   bulkActionsEl.appendChild(button);
 }
 
+function renderPictureOption() {
+  const row = document.createElement("label");
+  row.className = "picture-option";
+
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = pictureEnabled();
+  input.addEventListener("change", () => {
+    setPictureEnabled(input.checked);
+    if (input.checked) loadPicture();
+    setStatus(input.checked ? "Picture will be printed next to the barcode 🖼️" : "Picture off");
+  });
+
+  const text = document.createElement("span");
+  text.innerHTML = "Add picture of <b>Reb Shaye'le of Kerestir</b> to every ticket";
+
+  row.append(input, text);
+  bulkActionsEl.appendChild(row); // cleared with the rest on every refresh
+  if (input.checked) loadPicture();
+}
+
 function renderPrintPanel(passes) {
   const panel = document.createElement("div");
   panel.className = "print-panel";
@@ -1234,6 +1307,7 @@ function renderAll({ passes, downloadPayloads, flights }) {
   if (passes.length > 0) {
     renderPasses(passes, downloadPayloads);
     renderBulkActions(passes, downloadPayloads);
+    renderPictureOption();
     renderPrintPanel(passes);
     renderSearchBar(passes);
   }
